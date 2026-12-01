@@ -22,6 +22,7 @@ import {
   parsePageSize,
   parseProjection,
   parseSort,
+  resolveFields,
   toObjectIds,
 } from './mongo-query-builder.utils';
 
@@ -1293,6 +1294,91 @@ describe('MongoQueryBuilder', () => {
       const original = { _id: ID_1, created_by_id: null, name: 'Admin' };
 
       expect(fromObjectIds(toObjectIds(original, paths), paths)).toEqual(original);
+    });
+  });
+
+  describe('resolveFields', () => {
+    const ALLOWED = ['username', 'name', 'email', 'role', 'created_by'] as const;
+    describe('fallback to all allowed fields', () => {
+      it('returns all allowed fields when requested is undefined', () => {
+        expect(resolveFields(undefined, ALLOWED)).toEqual([...ALLOWED]);
+      });
+
+      it('returns all allowed fields when requested is an empty array', () => {
+        expect(resolveFields([], ALLOWED)).toEqual([...ALLOWED]);
+      });
+
+      it('returns all allowed fields when requested is an empty string', () => {
+        expect(resolveFields('', ALLOWED)).toEqual([...ALLOWED]);
+      });
+
+      it('returns all allowed fields when every requested field is invalid', () => {
+        expect(resolveFields(['password', 'token'], ALLOWED)).toEqual([...ALLOWED]);
+      });
+
+      it('returns all allowed fields when a string contains only invalid fields', () => {
+        expect(resolveFields('password,token', ALLOWED)).toEqual([...ALLOWED]);
+      });
+    });
+
+    describe('valid fields', () => {
+      it('returns the requested fields from an array', () => {
+        expect(resolveFields(['name', 'email'], ALLOWED)).toEqual(['name', 'email']);
+      });
+
+      it('returns the requested fields from a comma-separated string', () => {
+        expect(resolveFields('name,email', ALLOWED)).toEqual(['name', 'email']);
+      });
+
+      it('returns a single requested field', () => {
+        expect(resolveFields(['role'], ALLOWED)).toEqual(['role']);
+      });
+
+      it('preserves the requested order', () => {
+        expect(resolveFields(['email', 'name'], ALLOWED)).toEqual(['email', 'name']);
+      });
+    });
+
+    describe('sanitizing input', () => {
+      it('trims whitespace around each field', () => {
+        expect(resolveFields(' name , email ', ALLOWED)).toEqual(['name', 'email']);
+        expect(resolveFields([' name ', ' email'], ALLOWED)).toEqual(['name', 'email']);
+      });
+
+      it('drops invalid fields and keeps valid ones', () => {
+        expect(resolveFields(['name', 'password', 'email'], ALLOWED)).toEqual(['name', 'email']);
+        expect(resolveFields('name,password,email', ALLOWED)).toEqual(['name', 'email']);
+      });
+
+      it('removes duplicate fields', () => {
+        expect(resolveFields(['name', 'name', 'email'], ALLOWED)).toEqual(['name', 'email']);
+        expect(resolveFields('name,name', ALLOWED)).toEqual(['name']);
+      });
+
+      it('ignores empty entries such as trailing commas', () => {
+        expect(resolveFields('name,,email,', ALLOWED)).toEqual(['name', 'email']);
+      });
+
+      it('is case-sensitive', () => {
+        expect(resolveFields(['Name'], ALLOWED)).toEqual([...ALLOWED]);
+      });
+
+      it('does not match dotted sub-fields that are not whitelisted', () => {
+        expect(resolveFields(['role.permissions'], ALLOWED)).toEqual([...ALLOWED]);
+      });
+    });
+
+    describe('immutability', () => {
+      it('returns a new array instead of the allowed list reference', () => {
+        const result = resolveFields(undefined, ALLOWED);
+        expect(result).not.toBe(ALLOWED);
+      });
+
+      it('does not mutate the requested array', () => {
+        const requested = [' name ', 'password'];
+        resolveFields(requested, ALLOWED);
+        expect(requested).toEqual([' name ', 'password']);
+      });
     });
   });
 });

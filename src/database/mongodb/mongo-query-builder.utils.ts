@@ -913,6 +913,27 @@ export const fromObjectIds = <T = Record<string, unknown>>(
 ): T => mapPaths(document, paths, objectIdToString) as T;
 
 /**
+ * Whitelists requested fields. Falls back to all allowed fields when none
+ * are given or none are valid, so clients can't project arbitrary fields
+ * (e.g. `password`).
+ *
+ * @param requested - Fields from the query, as an array or comma-separated string.
+ * @param allowed - Whitelist of selectable fields.
+ * @returns Valid requested fields, or all allowed fields as the fallback.
+ */
+export const resolveFields = <T extends string>(
+  requested: string[] | string | undefined,
+  allowed: readonly T[],
+): T[] => {
+  const list = typeof requested === 'string' ? requested.split(',') : (requested ?? []);
+  const valid = list
+    .map(f => f.trim())
+    .filter((f): f is T => (allowed as readonly string[]).includes(f));
+
+  return valid.length > 0 ? [...new Set(valid)] : [...allowed];
+};
+
+/**
  * Collection of utility functions.
  */
 export default {
@@ -936,4 +957,5 @@ export default {
   buildUpdateData,
   toObjectIds,
   fromObjectIds,
+  resolveFields,
 };
