@@ -14,6 +14,7 @@ import {
   createSort,
   excludeFields,
   fromObjectIds,
+  getQueryValue,
   IFieldsObject,
   parseBoolean,
   parseComparisons,
@@ -1379,6 +1380,113 @@ describe('MongoQueryBuilder', () => {
         resolveFields(requested, ALLOWED);
         expect(requested).toEqual([' name ', 'password']);
       });
+    });
+  });
+
+  describe('getQueryValue', () => {
+    it('retrieves a value from a nested object', () => {
+      const query = {
+        filter: {
+          email_verifications: {
+            code: 'verification-code',
+          },
+        },
+      };
+
+      expect(getQueryValue(query, 'filter.email_verifications.code')).toBe('verification-code');
+    });
+
+    it('retrieves a value from a dotted key', () => {
+      const query = {
+        filter: {
+          'email_verifications.code': 'verification-code',
+        },
+      };
+
+      expect(getQueryValue(query, 'filter.email_verifications.code')).toBe('verification-code');
+    });
+
+    it('retrieves a value from a mixed nested and dotted structure', () => {
+      const query = {
+        filter: {
+          'email_verifications.code': 'verification-code',
+        },
+      };
+
+      expect(getQueryValue(query, 'filter.email_verifications.code')).toBe('verification-code');
+    });
+
+    it('prefers the longest matching key', () => {
+      const query = {
+        filter: {
+          email_verifications: {
+            code: 'nested-code',
+          },
+          'email_verifications.code': 'dotted-code',
+        },
+      };
+
+      expect(getQueryValue(query, 'filter.email_verifications.code')).toBe('dotted-code');
+    });
+
+    it('returns undefined when the path does not exist', () => {
+      const query = {
+        filter: {
+          email: 'test@example.com',
+        },
+      };
+
+      expect(getQueryValue(query, 'filter.email_verifications.code')).toBeUndefined();
+    });
+
+    it('returns undefined when an intermediate value is null', () => {
+      const query = {
+        filter: null,
+      };
+
+      expect(getQueryValue(query, 'filter.email')).toBeUndefined();
+    });
+
+    it('returns undefined when an intermediate value is a primitive', () => {
+      const query = {
+        filter: 'invalid',
+      };
+
+      expect(getQueryValue(query, 'filter.email')).toBeUndefined();
+    });
+
+    it('returns undefined when a dotted key has no complete match', () => {
+      const query = {
+        filter: {
+          'email_verifications.invalid': 'value',
+        },
+      };
+
+      expect(getQueryValue(query, 'filter.email_verifications.code')).toBeUndefined();
+    });
+
+    it('returns undefined for an empty path', () => {
+      const query = {
+        filter: {
+          email: 'test@example.com',
+        },
+      };
+
+      expect(getQueryValue(query, '')).toBeUndefined();
+    });
+
+    it('preserves falsy values', () => {
+      const query = {
+        filter: {
+          enabled: false,
+          count: 0,
+          value: '',
+        },
+      };
+
+      expect(getQueryValue(query, 'filter.enabled')).toBe(false);
+      expect(getQueryValue(query, 'filter.count')).toBe(0);
+      expect(getQueryValue(query, 'filter.value')).toBe('');
     });
   });
 });

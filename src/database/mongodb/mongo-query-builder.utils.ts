@@ -933,6 +933,55 @@ export const resolveFields = <T extends string>(
   return valid.length > 0 ? [...new Set(valid)] : [...allowed];
 };
 
+
+/**
+ * Retrieves a value from an object using dot notation.
+ *
+ * Supports nested objects and keys containing dots. When resolving a path,
+ * the longest matching key is preferred.
+ *
+ * @param query - The object to retrieve the value from.
+ * @param path - The dot-separated property path.
+ * @returns The value at the specified path, or `undefined` if the path does not exist.
+ */
+export function getQueryValue(
+  query: Record<string, unknown>,
+  path: string,
+): unknown {
+  if (!path) {
+    return undefined;
+  }
+
+  const keys = path.split('.');
+  let current: unknown = query;
+
+  for (let i = 0; i < keys.length;) {
+    if (typeof current !== 'object' || current === null) {
+      return undefined;
+    }
+
+    const object = current as Record<string, unknown>;
+    let found = false;
+
+    for (let j = keys.length; j > i; j--) {
+      const key = keys.slice(i, j).join('.');
+
+      if (Object.prototype.hasOwnProperty.call(object, key)) {
+        current = object[key];
+        i = j;
+        found = true;
+        break;
+      }
+    }
+
+    if (!found) {
+      return undefined;
+    }
+  }
+
+  return current;
+}
+
 /**
  * Collection of utility functions.
  */
@@ -958,4 +1007,5 @@ export default {
   toObjectIds,
   fromObjectIds,
   resolveFields,
+  getQueryValue,
 };
