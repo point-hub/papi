@@ -14,6 +14,7 @@ import {
   createSort,
   excludeFields,
   fromObjectIds,
+  getQueryString,
   getQueryValue,
   IFieldsObject,
   parseBoolean,
@@ -1487,6 +1488,39 @@ describe('MongoQueryBuilder', () => {
       expect(getQueryValue(query, 'filter.enabled')).toBe(false);
       expect(getQueryValue(query, 'filter.count')).toBe(0);
       expect(getQueryValue(query, 'filter.value')).toBe('');
+    });
+  });
+
+  describe('getQueryString', () => {
+    it('returns a nested string', () => {
+      expect(getQueryString({ search: { name: 'john' } }, 'search.name')).toBe('john');
+    });
+
+    it('returns a top-level string', () => {
+      expect(getQueryString({ name: 'john' }, 'name')).toBe('john');
+    });
+
+    it('keeps an empty string', () => {
+      expect(getQueryString({ search: { name: '' } }, 'search.name')).toBe('');
+    });
+
+    it.each([
+      ['an empty query', {}],
+      ['a missing key', { search: {} }],
+      ['a non-object parent', { search: 'john' }],
+      ['a null parent', { search: null }],
+    ])('returns undefined for %s', (_label, query) => {
+      expect(getQueryString(query, 'search.name')).toBeUndefined();
+    });
+
+    it.each([
+      ['number', 42],
+      ['boolean', true],
+      ['null', null],
+      ['array', ['a', 'b']],
+      ['operator object', { $ne: 'x' }],
+    ])('returns undefined for a %s value', (_label, name) => {
+      expect(getQueryString({ search: { name } }, 'search.name')).toBeUndefined();
     });
   });
 });

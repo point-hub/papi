@@ -982,6 +982,11 @@ export function getQueryValue(
   return current;
 }
 
+export function getQueryString(query: Record<string, unknown>, path: string): string | undefined {
+  const value = getQueryValue(query, path);
+  return typeof value === 'string' ? value : undefined;
+}
+
 /**
  * Collection of utility functions.
  */
@@ -1008,4 +1013,5 @@ export default {
   fromObjectIds,
   resolveFields,
   getQueryValue,
+  getQueryString,
 };
